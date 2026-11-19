@@ -2,7 +2,7 @@
 # and shows the PASS / FAIL / INCOMPLETE table on the run's Summary page.
 #   - The status job never fails because a test says FAIL: at the start most lines are FAIL - that
 #     is the project's progress bar, not an error.
-#   - The given-files job DOES fail a pull request that edits a GIVEN file (README_FIRST.md rule 2).
+#   - The given-files job DOES fail a pull request that edits a GIVEN file (README.md rule 2).
 name: status
 
 on:
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04            # the kit is tested on Ubuntu 24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install the tools (same as tools/check_setup.sh asks for)
         run: |
@@ -46,7 +46,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -64,7 +64,7 @@ jobs:
             tools docs/SPEC.md docs/figures docs/reports/TEMPLATE.md)
           if [ -n "$changed" ]; then
             for f in $changed; do
-              echo "::error file=$f::$f is a GIVEN file - do not edit it (README_FIRST.md rule 2). Tell the owner / instructor instead."
+              echo "::error file=$f::$f is a GIVEN file - do not edit it (README.md rule 2). Tell the owner / instructor instead."
             done
             exit 1
           fi
