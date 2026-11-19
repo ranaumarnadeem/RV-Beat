@@ -1,0 +1,6 @@
+ecg_synthetic_*.csv  : made by tools/ecg_signals.py (no licence restrictions).
+ecg_mitbih208_real_30s.csv : an excerpt of record 208 of the MIT-BIH Arrhythmia Database (PhysioNet), resampled from 360 Hz to 250 Hz.
+  Licence: Open Data Commons Attribution License v1.0 (ODC-By) - you may use it if you give credit:
+  Moody GB, Mark RG. The impact of the MIT-BIH Arrhythmia Database. IEEE Eng in Med and Biol 20(3):45-50 (2001).
+  Goldberger AL et al. PhysioBank, PhysioToolkit, and PhysioNet. Circulation 101(23):e215-e220 (2000).
+These recordings are for teaching only. RV-Beat is NOT a medical device.

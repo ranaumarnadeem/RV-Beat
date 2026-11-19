@@ -1,0 +1,28 @@
+# Every text file is stored AND checked out with LF line endings, on every OS.
+# The kit runs under Linux / WSL: a shell script or Makefile with Windows (CRLF) endings fails with
+# "$'\r': command not found" or "missing separator". This overrides each member's core.autocrlf.
+* text=auto eol=lf
+
+# Windows-only scripts (if anyone adds one) keep CRLF
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# Binaries: never convert, never text-diff
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.pdf  binary
+*.pptx binary
+*.docx binary
+*.xlsx binary
+*.zip  binary
+*.bit  binary
+*.bin  binary
+*.elf  binary
+
+# Golden data: thousands of one-number lines - collapse them in GitHub pull-request diffs
+tb/vectors/*.hex   linguist-generated
+fw/prebuilt/*.hex  linguist-generated
+pc/data/*.csv      linguist-generated

@@ -1,0 +1,42 @@
+# CODEOWNERS - GitHub automatically asks these people to review a pull request that touches the file.
+# The LAST matching line wins. Once everyone has joined the repository: replace each
+# @<S..-github-username> with that student's GitHub login and remove the leading "# ".
+# (A line with a login that is not a collaborator shows as an error on GitHub, so keep it
+# commented until the person has accepted the invitation.)
+
+# Everything not listed below - the GIVEN files (rtl/given, rtl/include, tools, tb/vectors, ...),
+# docs, config: the repository owner / integration captain.
+*                           @ranaumarnadeem
+
+# ---- hardware design --------------------------------------------------------------------
+# /rtl/yours/fir_bp.sv      @<S1-github-username>
+# /rtl/yours/deriv_sq.sv    @<S3-github-username>
+# /rtl/yours/mov_int.sv     @<S5-github-username>
+# /rtl/yours/peak_det.sv    @<S7-github-username>
+# /rtl/yours/beat_pipe.sv   @<S9-github-username>
+# /rtl/yours/beat_periph.sv @<S11-github-username>
+# /rtl/yours/soc_top.sv     @<S13-github-username>
+
+# ---- verification -----------------------------------------------------------------------
+# /tb/unit/tb_fir_bp.sv      @<S2-github-username>
+# /tb/unit/tb_deriv_sq.sv    @<S4-github-username>
+# /tb/unit/tb_mov_int.sv     @<S6-github-username>
+# /tb/unit/tb_peak_det.sv    @<S8-github-username>
+# /tb/unit/tb_beat_pipe.sv   @<S10-github-username>
+# /tb/unit/tb_beat_periph.sv @<S12-github-username>
+# /tb/soc/tb_soc_beat.sv     @<S14-github-username>
+
+# ---- firmware ---------------------------------------------------------------------------
+# /fw/sw_pipeline.c          @<S15-github-username>
+# /fw/main.c                 @<S16-github-username>
+# /fw/host_test.c            @<S17-github-username>
+
+# ---- PC software ------------------------------------------------------------------------
+# /pc/link.py                @<S18-github-username>
+# /pc/dashboard.py           @<S19-github-username>
+# /pc/selftest.py            @<S17-github-username>
+
+# ---- FPGA (clk_gen.sv only for the CLK_DIV timing fallback) -----------------------------
+# /fpga/fpga_top.sv          @<S20-github-username>
+# /fpga/basys3.xdc           @<S20-github-username>
+# /fpga/clk_gen.sv           @<S20-github-username>

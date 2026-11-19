@@ -1,0 +1,71 @@
+# Runs the team's progress report (tools/status.sh) on every push to main and every pull request,
+# and shows the PASS / FAIL / INCOMPLETE table on the run's Summary page.
+#   - The status job never fails because a test says FAIL: at the start most lines are FAIL - that
+#     is the project's progress bar, not an error.
+#   - The given-files job DOES fail a pull request that edits a GIVEN file (README_FIRST.md rule 2).
+name: status
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    name: tools/status.sh
+    runs-on: ubuntu-24.04            # the kit is tested on Ubuntu 24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the tools (same as tools/check_setup.sh asks for)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            iverilog make gcc gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf \
+            python3-numpy python3-serial
+
+      - name: Run every test (pull requests - quick; main - also the slow full-system tests)
+        env:
+          FULL_ARGS: ${{ github.event_name == 'pull_request' && ' ' || 'rtl tb full' }}
+        run: |
+          sh tools/status.sh $FULL_ARGS 2>&1 | tee status.txt
+          {
+            echo '## RV-Beat status'
+            echo '```'
+            cat status.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  given-files:
+    name: given files untouched
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fail if the pull request edits a GIVEN file
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          # fpga/clk_gen.sv is not listed: S20 may change CLK_DIV if timing fails.
+          changed=$(git diff --name-only "origin/$BASE...HEAD" -- \
+            rtl/given rtl/include \
+            tb/smoke tb/vectors tb/soc/tb_fpga_top.sv \
+            fw/Makefile fw/start.S fw/link.ld fw/beat_regs.h fw/fir_taps.h fw/sw_pipeline.h fw/prebuilt \
+            pc/ecg_source.py pc/fake_board.py pc/data \
+            fpga/seg7_bpm.sv fpga/build.tcl fpga/program.tcl fpga/sim_models \
+            tools docs/SPEC.md docs/figures docs/reports/TEMPLATE.md)
+          if [ -n "$changed" ]; then
+            for f in $changed; do
+              echo "::error file=$f::$f is a GIVEN file - do not edit it (README_FIRST.md rule 2). Tell the owner / instructor instead."
+            done
+            exit 1
+          fi
+          echo "OK: no given file was changed"
