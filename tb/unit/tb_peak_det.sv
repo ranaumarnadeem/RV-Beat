@@ -61,8 +61,10 @@ module tb_peak_det;
     repeat (4) @(negedge clk); rst_n = 1; repeat (2) @(negedge clk);
 
     // TODO 1: Test 1 - the golden vectors
-    //   For every sample i = 0 .. N-1:   send_sample(mwv[i]);   check(i, beatv[i][0], rrv[i]);
-
+    for (i = 0; i < N; i = i + 1) begin
+      send_sample(mwv[i]);
+      check(i, beatv[i][0], rrv[i]);
+    end
     // TODO 2: Test 2 - directed tests
     //   Write at least THREE directed tests of your own. Use do_reset first. peak(h) sends a clean triangle (one local peak of height h),
     //   quiet(n) sends n zeros. After a directed sequence use expect_beats(tag, n) and expect_rr(tag, k, value). Ideas:
@@ -71,6 +73,60 @@ module tb_peak_det;
     //    c) a small bump (peak of 30 after real beats; the threshold is above 75) must not be a beat.
     //    d) after do_reset the first beat has rr = 0 again.
     //    e) boundary: peaks exactly 50 samples apart (= REFRACT) ARE both beats, the second with rr = 50.
+
+    // a) two clean peaks of 1000, 100 samples apart
+    //    peak() is detected on its 3rd sample, so peak + quiet(D-3) + peak puts the two detections D samples apart
+    do_reset;
+    peak(1000);           check(9001, 1, 16'd0);      // first beat after reset -> rr = 0
+    quiet(97);
+    peak(1000);           check(9002, 1, 16'd100);
+    expect_beats(9003, 2);
+    expect_rr(9004, 0, 0);
+    expect_rr(9005, 1, 100);
+
+    // b) refractory: a peak 30 samples after a beat is rejected, a peak 100 after the first beat is accepted
+    do_reset;
+    peak(1000);
+    quiet(27);
+    peak(1000);           check(9011, 0, 16'd0);      // too soon -> goes to npk, not a beat
+    quiet(67);
+    peak(1000);           check(9012, 1, 16'd100);    // rr still counted from the first beat
+    expect_beats(9013, 2);
+    expect_rr(9014, 1, 100);
+
+    // c) a small bump (30) after real beats stays under the threshold (~96), the next real beat still gets the right rr
+    do_reset;
+    peak(1000);
+    quiet(97);
+    peak(1000);
+    quiet(97);
+    peak(30);             check(9021, 0, 16'd0);      // noise bump, not a beat
+    quiet(97);
+    peak(1000);           check(9022, 1, 16'd200);    // the bump did not reset the counter
+    expect_beats(9023, 3);
+    expect_rr(9024, 2, 200);
+
+    // d) reset in the middle of a run: the first beat afterwards reports rr = 0 again
+    do_reset;
+    peak(1000);
+    quiet(57);
+    do_reset;
+    peak(1000);           check(9031, 1, 16'd0);
+    expect_beats(9032, 1);
+    expect_rr(9033, 0, 0);
+
+    // e) refractory boundary: exactly REFRACT = 50 apart is a beat, 49 apart is not
+    do_reset;
+    peak(1000);
+    quiet(47);
+    peak(1000);           check(9041, 1, 16'd50);
+    expect_beats(9042, 2);
+    expect_rr(9043, 1, 50);
+    do_reset;
+    peak(1000);
+    quiet(46);
+    peak(1000);           check(9044, 0, 16'd0);      // 49 samples apart -> too soon
+    expect_beats(9045, 1);
 
     if (errors == 0 && checks >= N) $display("peak_det: PASS (%0d checks)", checks);
     else if (checks < N)            $display("peak_det: INCOMPLETE TESTBENCH (%0d checks done, the golden test alone needs %0d)", checks, N);
