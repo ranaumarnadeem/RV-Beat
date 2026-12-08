@@ -1,0 +1,64 @@
+RV-BEAT S19 DASHBOARD VALIDATION
+Student: Shahzaib Ahmed, Group 3
+Validation date: 2026-12-09 (Asia/Karachi)
+Base main revision: 17c208c8d6034950793ba58f6e3d4b6130bd63b8
+
+ENVIRONMENT
+Windows, Python 3.12.16, NumPy 2.3.5, Matplotlib 3.10.7, pyserial 3.5.
+Native GUI smoke: QtAgg, PySide6-Essentials 6.8.3, offscreen.
+Headless captures: Agg, 2340 x 1380 pixels.
+
+AUTOMATED TESTS
+Command: python -m unittest discover -s pc -p test_dashboard.py -v
+Result: Ran 13 tests; OK.
+
+Coverage:
+- 3000 golden-vector packets through fake and ISS modes: signed filtered data,
+  limited integrator values, beat flags, mismatch flags and firmware BPM.
+- Reset, packet header/length checks, malformed summaries, summary consistency.
+- Four-second buffers, RR intervals, mismatch visibility, CSV/JSON contents.
+- Invalid input, zero cycle counts, pause/stop, real-time pacing, port cleanup.
+- Closing a running dashboard retains its partial data and matching summary.
+- Source presets and art toggle do not change received measurements.
+- Missing decorative artwork still produces a functional dashboard.
+
+FULL-RECORDING ACCEPTANCE MATRIX
+Command: python pc/verify_dashboard.py
+Every CSV sample compared against the supplied golden model, including BPM.
+
+Mode   Source       Samples   Beats   Final BPM   Mismatches   Result
+fake   synthetic    15000     72      71          0            PASS
+fake   sweep        15000     78      89          0            PASS
+fake   real          7500     48      87          0            PASS
+iss    synthetic    15000     72      71          0            PASS
+iss    sweep        15000     78      89          0            PASS
+iss    real          7500     48      87          0            PASS
+
+ACCEPTANCE MATRIX: PASS (all 6 runs, every sample checked)
+Total: 75000 samples. All six final PNGs rendered successfully.
+Machine-readable results: reports/S19_acceptance_matrix.json.
+
+GUI AND VISUAL CHECKS
+Desktop checks before Computer Use was stopped: pause, frozen sample count
+while paused, resume, stop, restart, PNG capture, CSV/JSON export.
+Final visual checks: saved fake/sweep and ISS/real images inspected; text,
+controls, waveform traces and status fit without overlapping data.
+
+Final native offscreen smoke after the heart-art refinement:
+NATIVE GUI SMOKE: PASS (pause, resume, presets, art toggle, stop, close, export)
+Partial session: 485 samples; matching summary; clean shutdown; exit code 0.
+The latest controls were checked through native GUI callbacks without further
+desktop interaction after the user stopped Computer Use with Escape.
+
+PROVENANCE AND LIMITS
+The supplied S18 link parser is incomplete. Tests use the documented S19-local
+protocol adapter. No other student's source file was changed.
+ISS tests use unchanged supplied reference firmware images in a temporary
+directory; fake cycles are nominal and ISS cycles are approximate. These are
+not physical board measurements. No FPGA was connected during validation.
+The given ecg_source.py, ecg_model.py and rvsim.py can emit ResourceWarnings
+for unclosed input files under unittest's warning settings. These upstream
+files were left unchanged; the warnings do not indicate a failed comparison.
+The GUI test must run outside the restricted filesystem sandbox on this host:
+inside it, even a blank Matplotlib Qt window encounters a Windows handle fault
+on exit. Outside it, the dashboard's native shutdown returns exit code 0.

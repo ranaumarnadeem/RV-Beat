@@ -1,0 +1,86 @@
+[
+  {
+    "case": "fake_synthetic",
+    "samples": 15000,
+    "beats": 72,
+    "bpm": 71,
+    "mismatches": 0,
+    "result": "PASS",
+    "provenance": {
+      "mode": "FAKE / golden model",
+      "cycles": "nominal model values",
+      "firmware": "none",
+      "transport": "S19 protocol adapter"
+    }
+  },
+  {
+    "case": "fake_sweep",
+    "samples": 15000,
+    "beats": 78,
+    "bpm": 89,
+    "mismatches": 0,
+    "result": "PASS",
+    "provenance": {
+      "mode": "FAKE / golden model",
+      "cycles": "nominal model values",
+      "firmware": "none",
+      "transport": "S19 protocol adapter"
+    }
+  },
+  {
+    "case": "fake_real",
+    "samples": 7500,
+    "beats": 48,
+    "bpm": 87,
+    "mismatches": 0,
+    "result": "PASS",
+    "provenance": {
+      "mode": "FAKE / golden model",
+      "cycles": "nominal model values",
+      "firmware": "none",
+      "transport": "S19 protocol adapter"
+    }
+  },
+  {
+    "case": "iss_synthetic",
+    "samples": 15000,
+    "beats": 72,
+    "bpm": 71,
+    "mismatches": 0,
+    "result": "PASS",
+    "provenance": {
+      "mode": "ISS / RISC-V simulator",
+      "cycles": "approximate simulated values",
+      "firmware": "supplied reference images",
+      "transport": "S19 protocol adapter"
+    }
+  },
+  {
+    "case": "iss_sweep",
+    "samples": 15000,
+    "beats": 78,
+    "bpm": 89,
+    "mismatches": 0,
+    "result": "PASS",
+    "provenance": {
+      "mode": "ISS / RISC-V simulator",
+      "cycles": "approximate simulated values",
+      "firmware": "supplied reference images",
+      "transport": "S19 protocol adapter"
+    }
+  },
+  {
+    "case": "iss_real",
+    "samples": 7500,
+    "beats": 48,
+    "bpm": 87,
+    "mismatches": 0,
+    "result": "PASS",
+    "provenance": {
+      "mode": "ISS / RISC-V simulator",
+      "cycles": "approximate simulated values",
+      "firmware": "supplied reference images",
+      "transport": "S19 protocol adapter"
+    }
+  }
+]
