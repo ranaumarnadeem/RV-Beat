@@ -44,9 +44,9 @@ while paused, resume, stop, restart, PNG capture, CSV/JSON export.
 Final visual checks: saved fake/sweep and ISS/real images inspected; text,
 controls, waveform traces and status fit without overlapping data.
 
-Final native offscreen smoke after the heart-art refinement:
+Final native offscreen smoke after the colour and readability update:
 NATIVE GUI SMOKE: PASS (pause, resume, presets, art toggle, stop, close, export)
-Partial session: 485 samples; matching summary; clean shutdown; exit code 0.
+Partial session: 462 samples; matching summary; clean shutdown; exit code 0.
 The latest controls were checked through native GUI callbacks without further
 desktop interaction after the user stopped Computer Use with Escape.
 

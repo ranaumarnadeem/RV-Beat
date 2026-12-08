@@ -41,7 +41,7 @@ internet connection, or FPGA is needed for fake-board mode.
 |---|---|
 | Board / port | `fake`, `iss`, `COM5` on Windows, or `/dev/ttyUSB1` on Linux |
 | Recording | `synthetic`, `sweep`, `real`, or a CSV path; Browse selects a file |
-| Steady / Sweep / Real ECG | One-click presets for the next session's recording |
+| Steady / Sweep / Real ECG | One-click presets for the next session's recording. A checkmark identifies the selected preset. |
 | Duration | Seconds of input; stops at the end of the supplied recording |
 | Speed | `1` = real time; `4` = four times faster; `0` = fastest possible |
 | Start / Restart | Starts a fresh session using the current settings |
@@ -63,7 +63,10 @@ Last RR is calculated from the sample-index gap between the last two reported
 beats. Red lines mark **detector output events**, which occur after the ECG
 R peak because of pipeline delay; no artificial time shift is applied.
 
-The verification badge reports board mismatch flags. Any packet mismatch,
+The plot legend matches the traces. Raw ECG is blue, FIR-filtered ECG is mint,
+integrator output is violet, and dashed coral lines mark detected beats. The
+header identifies the active data source. In fake-board and ISS modes, the
+success badge indicates that no mismatch flags were reported. Any packet mismatch,
 summary mismatch, inconsistent summary, or link error prevents an OK result.
 The fake board is a golden-model demonstration, not independent hardware
 verification. The last four seconds are shown in the signal plots; exports

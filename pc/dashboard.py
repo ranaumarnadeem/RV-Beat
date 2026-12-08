@@ -29,8 +29,10 @@ import link
 FS, WINDOW, REFRESH_EVERY = 250, 1000, 25
 ARTWORK = HERE.parent / 'docs' / 'figures' / 's19_heart_atlas.png'
 C = dict(page='#0a1220', panel='#121f32', plot='#0d192a', edge='#24364c',
-         ink='#eff6ff', sub='#9cafc5', grid='#213248', raw='#7893b2',
-         filt='#45dfc4', integ='#b8a1ff', bad='#ff727e')
+         ink='#eff6ff', sub='#b0c0d4', grid='#273952', raw='#9fbee9',
+         filt='#57e3cc', integ='#c3b1ff', bad='#ff8b96', warn='#ffd18b',
+         selected='#174643', selected_hover='#215854', button_hover='#344b65')
+RECORDING_PRESETS = {'synthetic': 'Steady', 'sweep': 'Sweep', 'real': 'Real ECG'}
 
 
 @dataclass(frozen=True)
@@ -310,7 +312,7 @@ class Dashboard:
             artwork = plt.imread(ARTWORK)
             for bounds, opacity, order in (([.59, .18, .43, .80], .075, -10),
                                              ([.85, .874, .12, .12], .85, -2),
-                                             ([.358, .757, .083, .099], .25, -.5)):
+                                             ([.371, .757, .077, .099], .22, -.5)):
                 art_ax = self.fig.add_axes(bounds, zorder=order)
                 art_ax.imshow(artwork, alpha=opacity, aspect='equal')
                 art_ax.set_axis_off()
@@ -329,7 +331,7 @@ class Dashboard:
         text(.027, .944, 'RV-BEAT', 26, weight='bold')
         text(.190, .948, 'RISC-V  /  FPGA HEARTBEAT MONITOR', 9, 'sub')
         text(.812, .951, 'GROUP 3  /  S19  SHAHZAIB AHMED', 9, 'sub', ha='right')
-        text(.027, .906, 'Live signals. Visible acceleration.', 11, 'sub')
+        self.mode_text = text(.027, .906, 'Awaiting board connection', 10, 'sub')
         self.badge = text(.812, .906, 'READY', 10, 'filt', ha='right', weight='bold',
                           bbox=dict(boxstyle='round,pad=.65,rounding_size=.7', fc='#103331', ec='#23534f', lw=.7))
         card(.023, .109, .190, .757)
@@ -354,7 +356,7 @@ class Dashboard:
         def button(name, label, bounds, callback, primary=False):
             ax = self.fig.add_axes(bounds)
             b = Button(ax, label, color=C['filt'] if primary else C['edge'],
-                       hovercolor='#75edda' if primary else '#344b65')
+                       hovercolor='#85f1df' if primary else C['button_hover'])
             b.label.set_color(C['page'] if primary else C['ink'])
             b.label.set_fontsize(9)
             b.label.set_weight('bold')
@@ -364,9 +366,11 @@ class Dashboard:
             b.set_active(interactive)
             self.buttons[name] = b
 
-        for key, label, x in (('synthetic', 'Steady', .038), ('sweep', 'Sweep', .093), ('real', 'Real ECG', .148)):
+        for (key, label), x in zip(RECORDING_PRESETS.items(), (.038, .093, .148)):
             button(key, label, [x, .603, .050, .026], lambda event, source=key: self.select_source(source))
             self.buttons[key].label.set_fontsize(7.5)
+        self.inputs['source'].on_text_change(self.update_preset_colours)
+        self.update_preset_colours(config.source)
         button('start', 'Start / Restart', [.038, .368, .160, .043], self.start, True)
         button('pause', 'Pause', [.038, .311, .075, .039], self.pause)
         button('stop', 'Stop', [.122, .311, .076, .039], self.request_stop)
@@ -382,7 +386,7 @@ class Dashboard:
             card(x, .752, w, .114)
         text(.254, .837, 'HEART RATE', 9, 'sub', weight='bold')
         self.bpm_text = text(.254, .778, '--', 34, 'filt', weight='bold')
-        text(.402, .783, 'BPM', 11, 'sub')
+        text(.354, .780, 'BPM', 10, 'sub')
         text(.487, .837, 'RECORDING TIME', 9, 'sub', weight='bold')
         self.time_text = text(.487, .789, '0.0 s', 23, weight='bold')
         text(.653, .837, 'DETECTED BEATS', 9, 'sub', weight='bold')
@@ -390,17 +394,17 @@ class Dashboard:
         text(.819, .837, 'MISMATCH FLAGS', 9, 'sub', weight='bold')
         self.mismatch_text = text(.819, .789, '0', 23, 'filt', weight='bold')
         card(.238, .407, .736, .314)
-        text(.254, .688, '01   ECG WAVEFORM', 10, weight='bold')
+        text(.254, .688, 'ECG WAVEFORM', 11, weight='bold')
         text(.957, .688, 'LAST 4 SECONDS', 9, 'sub', ha='right')
         self.ax_ecg = self.fig.add_axes([.283, .455, .674, .187])
         self.style_axis(self.ax_ecg, 'mV', (-4, 0))
         self.ax_ecg.set_ylim(-.5, 1.5)
         self.ax_ecg.set_xticks([-4, -3, -2, -1, 0])
         times = [(i - WINDOW + 1) / FS for i in range(WINDOW)]
-        self.raw_line, = self.ax_ecg.plot(times, [math.nan] * WINDOW, color=C['raw'], lw=1, label='Raw ECG')
-        self.filt_line, = self.ax_ecg.plot(times, [math.nan] * WINDOW, color=C['filt'], lw=1.5, label='Hardware FIR')
+        self.raw_line, = self.ax_ecg.plot(times, [math.nan] * WINDOW, color=C['raw'], lw=1.1, label='Raw ECG')
+        self.filt_line, = self.ax_ecg.plot(times, [math.nan] * WINDOW, color=C['filt'], lw=1.7, label='FIR-filtered ECG')
         self.filt_glow, = self.ax_ecg.plot(times, [math.nan] * WINDOW, color=C['filt'], lw=5, alpha=.10, zorder=1)
-        self.ecg_markers, = self.ax_ecg.plot([], [], color=C['bad'], lw=.9, alpha=.8,
+        self.ecg_markers, = self.ax_ecg.plot([], [], color=C['bad'], lw=1, ls='--', alpha=.9,
                                           transform=self.ax_ecg.get_xaxis_transform(), label='Beat detected')
         self.beat_points, = self.ax_ecg.plot([], [], color=C['bad'], marker='v', ms=5, ls='none',
                                            transform=self.ax_ecg.get_xaxis_transform())
@@ -410,12 +414,12 @@ class Dashboard:
         self.ax_ecg.grid(which='minor', color=C['grid'], lw=.4, alpha=.4)
         self.ax_ecg.tick_params(which='minor', length=0)
         self.ax_ecg.legend(loc='upper left', bbox_to_anchor=(-.01, 1.22), ncol=3,
-                           fontsize=8, frameon=False, labelcolor=C['sub'])
+                           fontsize=9, frameon=False, labelcolor='linecolor')
         self.ax_ecg.set_xlabel('Seconds relative to latest sample', fontsize=8, color=C['sub'])
         card(.238, .109, .446, .264)
         card(.703, .109, .271, .264)
-        text(.254, .339, '02   MOVING-WINDOW INTEGRATOR', 10, weight='bold')
-        text(.720, .339, '03   HEART-RATE TREND', 10, weight='bold')
+        text(.254, .339, 'MOVING-WINDOW INTEGRATOR', 11, 'integ', weight='bold')
+        text(.720, .339, 'HEART-RATE TREND', 11, 'filt', weight='bold')
         self.ax_integ = self.fig.add_axes([.283, .162, .382, .137])
         self.style_axis(self.ax_integ, 'Counts', (-4, 0))
         self.ax_integ.set_ylim(0, 10000)
@@ -423,7 +427,7 @@ class Dashboard:
         self.ax_integ.set_xlabel('Seconds relative to latest sample', fontsize=8, color=C['sub'])
         self.integ_line, = self.ax_integ.plot(times, [math.nan] * WINDOW, color=C['integ'], lw=1.4)
         self.integ_glow, = self.ax_integ.plot(times, [math.nan] * WINDOW, color=C['integ'], lw=5, alpha=.10, zorder=1)
-        self.integ_markers, = self.ax_integ.plot([], [], color=C['bad'], lw=.9, alpha=.8,
+        self.integ_markers, = self.ax_integ.plot([], [], color=C['bad'], lw=1, ls='--', alpha=.9,
                                               transform=self.ax_integ.get_xaxis_transform())
         self.ax_trend = self.fig.add_axes([.742, .162, .215, .137])
         self.style_axis(self.ax_trend, 'BPM', (0, max(1, config.seconds)))
@@ -440,8 +444,10 @@ class Dashboard:
         for y, label in ((1, 'SW'), (0, 'HW')):
             self.cycle_bars_ax.text(-.05, y, label, ha='right', va='center', fontsize=7, color=C['sub'])
         self.cycle_bars_ax.set_visible(False)
-        text(.026, .045, 'COMPUTER ARCHITECTURE', 8, 'sub')
         self.notice = text(.974, .016, 'Teaching detector  /  not for clinical use', 8, 'sub', ha='right')
+        track = Rectangle((.238, .387), .736, .004, transform=self.fig.transFigure,
+                          facecolor=C['edge'], edgecolor='none')
+        self.fig.add_artist(track)
         self.progress = Rectangle((.238, .387), 0, .004, transform=self.fig.transFigure,
                                   facecolor=C['filt'], edgecolor='none')
         self.fig.add_artist(self.progress)
@@ -469,6 +475,18 @@ class Dashboard:
     def select_source(self, source):
         self.inputs['source'].set_val(source)
         self.message('Recording selected for the next session. Stop, then Start / Restart.')
+
+    def update_preset_colours(self, source):
+        for key, label in RECORDING_PRESETS.items():
+            preset = self.buttons[key]
+            selected = key == source.strip()
+            preset.color = C['selected'] if selected else C['edge']
+            preset.hovercolor = C['selected_hover'] if selected else C['button_hover']
+            preset.ax.set_facecolor(preset.color)
+            preset.label.set_color(C['filt'] if selected else C['ink'])
+            preset.label.set_text(f'✓ {label}' if selected else label)
+        if self.interactive:
+            self.fig.canvas.draw_idle()
 
     def toggle_art(self, event=None):
         if self.art_layers:
@@ -599,11 +617,21 @@ class Dashboard:
         self.beat_text.set_text(str(len(s.beats)))
         self.mismatch_text.set_text(str(s.mismatch_total))
         failed = s.mismatch_total or s.error or s.summary_issue
-        self.mismatch_text.set_color(C['bad'] if failed else C['filt'])
-        self.badge.set_text('%s   |   %s' % (s.phase.upper(), s.verification))
-        self.badge.set_color(C['bad'] if failed else C['filt'])
-        self.badge.get_bbox_patch().set_facecolor('#3a1d2b' if failed else '#103331')
-        self.badge.get_bbox_patch().set_edgecolor('#71303e' if failed else '#23534f')
+        self.mismatch_text.set_color(C['bad'] if s.mismatch_total else C['sub'])
+        verification = s.verification
+        if verification == 'HW = SW / OK' and s.config.port in ('fake', 'iss'):
+            verification = 'NO MISMATCH FLAGS'
+        self.badge.set_text('%s   |   %s' % (s.phase.upper(), verification))
+        if failed:
+            badge_colours = (C['bad'], '#3a1d2b', '#71303e')
+        elif s.phase in ('Paused', 'Stopping'):
+            badge_colours = (C['warn'], '#382b20', '#6a5033')
+        else:
+            badge_colours = (C['filt'], '#103331', '#23534f')
+        foreground, background, border = badge_colours
+        self.badge.set_color(foreground)
+        self.badge.get_bbox_patch().set_facecolor(background)
+        self.badge.get_bbox_patch().set_edgecolor(border)
         self.raw_line.set_ydata([x / 1000 for x in s.raw])
         self.filt_line.set_ydata([x / 1000 for x in s.filtered])
         self.filt_glow.set_ydata(self.filt_line.get_ydata())
@@ -630,8 +658,9 @@ class Dashboard:
         self.ax_trend.set_ylim(min(40, min(bpms, default=40) - 10), max(120, max(bpms, default=120) + 10))
         rr = '%.0f ms' % s.rr_ms if s.rr_ms is not None else 'awaiting 2 beats'
         mode = 'ISS / reference firmware' if s.provenance.get('firmware') == 'supplied reference images' else s.provenance.get('mode', 'Not connected')
-        self.details.set_text('%s   |   %s samples   |   Last RR: %s   |   Integrator ceiling: %d samples' %
-                              (mode, format(s.sent, ','), rr, s.clipped))
+        self.mode_text.set_text(mode)
+        self.details.set_text('%s samples   |   Last RR: %s   |   Integrator ceiling: %d samples' %
+                              (format(s.sent, ','), rr, s.clipped))
         if s.summary:
             ratio = '%.1fx speed-up' % s.speedup if s.speedup is not None else 'speed-up unavailable'
             self.cycle_text.set_text('SW %s  /  HW %s cycles/sample  /  %s  [%s]' %
