@@ -5,10 +5,9 @@ The decorative heart illustration is saved at `docs/figures/s19_heart_atlas.png`
 built-in imagegen tool, then copied into this repository without editing the
 generated bitmap. It is a visual accent, not a labeled anatomical reference.
 
-The dashboard renders it at low opacity behind the interface and in the header
-and BPM card. Plotting areas stay opaque. The Heart art button hides these image
-layers; missing artwork does not affect streaming, measurements or exports.
-The rest of the interface, gradient, charts and controls are drawn in Python.
+The white-and-green dashboard displays the illustration beside the BPM readout.
+The Heart art button shows or hides it. The charts and controls are drawn live
+in Python, and the dashboard can operate with the illustration missing.
 
 Final generation prompt:
 

@@ -1,5 +1,16 @@
 # RV-Beat - student pack  (START HERE)
 
+### Group 3 · S19 PC dashboard
+
+Shahzaib Ahmed's white-and-green dashboard streams a recording at 250 Hz and displays the ECG, detector events, heart-rate trend, and cycle comparison. From this folder, install the dependencies and start a board-free demo.
+
+```sh
+python -m pip install -r pc/requirements-dashboard.txt
+python pc/dashboard.py --port fake --source sweep --seconds 60
+```
+
+Windows users can also open `START_DASHBOARD.bat` after installing the dependencies. See the [dashboard README and screenshot](docs/S19_DASHBOARD.md) for controls, exports, and test instructions.
+
 **RV-Beat** is an ECG heartbeat monitor built on an FPGA: a PC streams an ECG recording over a USB cable, a RISC-V processor receives it, a **hardware beat detector
 (that your team writes)** finds the heartbeats, the firmware (also written by your team) reports the heart rate, and a PC dashboard plots everything live.
 20 students build it together in 4 weeks, each with a budget of **at most 12 hours**. Read the **Student Manual** (given by your instructor) for the

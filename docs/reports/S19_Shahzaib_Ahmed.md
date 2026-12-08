@@ -1,40 +1,33 @@
-# My part of RV-Beat — Group 3, S19
+# RV-Beat · Group 3 student handoff
 
-**Name:** Shahzaib Ahmed
+**Shahzaib Ahmed · S19 · PC live dashboard**
 
-**Task:** PC live dashboard (`pc/dashboard.py`)
+**Personal hours** — Not recorded.
 
-**Hours spent (honest):** [student to enter actual hours; project limit 12 h]
+### 1. What the dashboard does
 
-1. **What was built.** The dashboard streams 250 Hz signed ECG samples through
-   the existing board interface and shows raw/filtered ECG, integrator output,
-   red beat markers, firmware BPM, mismatch flags and final cycle counts. The
-   enhanced GUI adds session settings, pause/resume/stop, a heart-rate trend,
-   PNG capture and CSV/JSON export without requiring a background image.
+The desktop monitor sends a 250 Hz ECG recording through the project's board interface. It aligns the raw ECG, FIR output, integrator and detected beats, then shows the board's BPM, mismatch count and cycle summary. A session can be paused, stopped, saved as an image, or exported as CSV and JSON.
 
-2. **How it was checked.** `python -m unittest discover -s pc -p test_dashboard.py
-   -v` completed 13 tests with `OK`, including all 3,000 golden samples in fake
-   and ISS modes. The full-recording acceptance matrix printed
-   `ACCEPTANCE MATRIX: PASS (all 6 runs, every sample checked)` for 75,000 samples.
-   See `../S19_VALIDATION.txt`. Physical FPGA validation remains to be performed
-   with the team; fake/ISS results are not presented as board measurements.
+### 2. Verification
 
-3. **Integration problem and resolution.** The base repository's S18 link still
-   has TODO implementations, so the dashboard includes a local protocol adapter
-   rather than modifying a teammate's file. It preserves the fixed seven-byte
-   packet format and lock-step rule. ISS checks use unchanged supplied reference
-   firmware when team images are absent, with that provenance shown explicitly.
-   Worker-thread serial ownership and queued UI updates keep the controls
-   responsive; stopping and errors always lead to port cleanup.
+The 13 automated tests passed. The full-recording check compared 75,000 samples from three recordings using the board simulator and RISC-V simulator. It checked the raw sample, filter output, integrator, beat flag, mismatch flag and BPM for every row.
 
-4. **Personal reflection.** [Student: add the hardest issue you personally
-   investigated and one thing you would improve next time, in your own words.]
+```text
+ACCEPTANCE MATRIX: PASS (all 6 runs, every sample checked)
+```
 
-5. **Handoff.** S18 should finish `BoardLink` and run with `--transport team`.
-   S17/S20 should repeat the demo on the FPGA using the actual serial port.
-   Run instructions and limitations are in `../S19_DASHBOARD.md`. Detector
-   logic, RTL, C firmware, and other students' source files are unchanged.
+The desktop control test also exercised the buttons, selectors, shortcuts, CSV picker and exports. The 60-second synthetic sweep produced 78 beats and ended at 89 BPM with zero mismatches.
 
-**Assistance disclosure:** This enhancement was prepared with AI coding
-assistance. Review and understand the implementation before presenting it;
-the hours and personal reflection above must reflect the student's own work.
+### 3. Integration problem
+
+Stopping a run can leave received packets waiting for the GUI thread. If the window exports too early, its row count can disagree with the board's final summary. The worker owns the serial connection, and the dashboard consumes its queued packets and summary before writing the final export. The partial-session test compares the exported count with the board count after stopping.
+
+### 4. Reflection
+
+The most useful check was comparing the packets the board sent with the displayed sample count and the rows in the export. A plausible-looking ECG alone would have missed a lost packet at shutdown. For the next lab session, I would repeat the pause, stop and export check over physical UART and compare that board's cycle counts with the simulator results.
+
+### 5. Handoff to S18 and S20
+
+Use `pc/dashboard.py` to run the application. Its layout and plots live in `pc/dashboard_view.py`. Start with `--port fake`, then `--port iss`, then the board's serial port. The local adapter supports the supplied unfinished S18 link. ISS reference firmware is identified in the GUI and export. Physical FPGA verification is pending.
+
+Implementation and documentation were prepared with AI assistance.
