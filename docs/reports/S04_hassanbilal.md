@@ -12,7 +12,10 @@ I then planted bugs in that reference to check that the testbench catches them:
 - logical shift (`>>` instead of `>>>`): `deriv_sq: FAIL (1595 errors)`
 - wrong tap (`h3` instead of `h4`): `deriv_sq: FAIL (2648 errors)`
 
-Against S3's real `deriv_sq.sv`: not run yet, to be updated after `sh tools/run_unit.sh deriv_sq`.
+Against S3's real `deriv_sq.sv` (merged from main), run with `sh tools/run_unit.sh deriv_sq`:
+`deriv_sq: PASS (3538 checks)`
+and the designers' smoke test `sh tools/run_smoke.sh deriv_sq`:
+`deriv_sq smoke test: PASS (the first 100 samples match the golden model)`
 
 3. **The hardest bug / problem and how I found it** (3 - 5 sentences):
 My testbench cannot be trusted until I have seen it pass, but S3's module was not ready yet. I wrote my own small reference module straight from the formula in SPEC.md and ran the testbench against it to get a PASS. To prove the testbench really checks something, I then broke the reference on purpose (wrong shift type, wrong tap) and confirmed that it printed FAIL each time. I also had to understand that the arithmetic shift rounds down, so an input of -1 gives d = -1 and the output 1, not 0.
