@@ -29,3 +29,9 @@ I would agree the interface and the exact timing of `out_valid` with the designe
 - It assumes the spec formula: arithmetic shift (rounds down) and output clamped to 24'hFFFFFF.
 - It writes `w.vcd` for GTKWave; do not commit that file.
 - Limit: it tests only `deriv_sq` on its own, not the whole pipeline.
+
+## Waveform figures (simulation of S3's real `deriv_sq.sv`)
+- `docs/reports/S04_figures/s04_impulse.png`: a single input of 8 followed by zeros gives 4, 1, 0, 1, 4, 0, 0. This shows the five derivative taps (2, 1, 0, -1, -2) and the squaring.
+- `docs/reports/S04_figures/s04_saturation.png`: inputs of +32767 and -32768 give d*d above 24 bits, so the output is clamped to 16777215 (24'hFFFFFF). The 16769025 after the +32767 sample is correct: the history still holds 32767, so d = 4095 and 4095 squared is 16769025.
+- `docs/reports/S04_figures/s04_golden.png`: the first 20 real ECG samples from `tb/vectors/y1.hex` and the derivative-squared output. The output is largest where the signal changes fastest.
+- The figures were drawn by a script from the simulated signal values, recorded every clock cycle.
