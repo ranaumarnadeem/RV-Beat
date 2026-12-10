@@ -38,14 +38,15 @@ module soc_top #(
   // TODO 1: the beat peripheral
   //   Instantiate beat_periph (instance name u_beat) on the data bus: .addr(dbus_addr), .wdata(dbus_wdata), .rdata(beat_rdata),
   //   and give it .wstrb and .re only when beat_sel is 1 (AND them with beat_sel).
-  assign beat_rdata = 32'b0;      // placeholder: delete this line when you instantiate beat_periph
+  beat_periph u_beat (.clk(clk), .rst_n(rst_n), .addr(dbus_addr), .wdata(dbus_wdata),
+                    .wstrb(dbus_wstrb & {4{beat_sel}}), .re(dbus_re & beat_sel), .rdata(beat_rdata));
   // TODO 2: the ordinary peripherals
   //   soc_periph must only see writes/reads that are NOT for data memory and NOT for the beat peripheral:
   //   wstrb & {4{~dmem_sel & ~beat_sel}}   and   re & ~dmem_sel & ~beat_sel.
-  soc_periph u_periph (.clk(clk), .rst_n(rst_n), .addr(dbus_addr), .wdata(dbus_wdata), .wstrb(dbus_wstrb & {4{~dmem_sel}}),
-      .re(dbus_re & ~dmem_sel), .rdata(periph_rdata), .tx_start(tx_start), .tx_data(tx_data), .tx_busy(tx_busy),
+  soc_periph u_periph (.clk(clk), .rst_n(rst_n), .addr(dbus_addr), .wdata(dbus_wdata), .wstrb(dbus_wstrb & {4{~dmem_sel & ~beat_sel}}),
+      .re(dbus_re & ~dmem_sel & ~beat_sel), .rdata(periph_rdata), .tx_start(tx_start), .tx_data(tx_data), .tx_busy(tx_busy),
       .rx_valid(rx_valid), .rx_data(rx_data), .leds(leds));
   // TODO 3: the read-data multiplexer
   //   dbus_rdata = dmem_sel ? dmem_rdata : beat_sel ? beat_rdata : periph_rdata;
-  assign dbus_rdata = dmem_sel ? dmem_rdata : periph_rdata;      // placeholder
+  assign dbus_rdata = dmem_sel ? dmem_rdata : beat_sel ? beat_rdata : periph_rdata;
 endmodule
