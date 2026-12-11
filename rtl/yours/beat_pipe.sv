@@ -28,14 +28,15 @@ module beat_pipe (
   logic [23:0]        d_data, m_data;
   fir_bp   u_fir (.clk(clk), .rst_n(rst_s_n), .in_valid(in_valid), .in_data(in_data), .out_valid(f_valid), .out_data(f_data));   // given as an example
   // TODO 1: the other three stages
-  //   Instantiate deriv_sq (name u_der): input = f_valid / f_data, output = d_valid / d_data
-  //   Instantiate mov_int  (name u_mov): input = d_valid / d_data, output = m_valid / m_data
-  //   Instantiate peak_det (name u_pk):  input = m_valid / m_data, outputs = out_valid, beat, rr (the ports of this module)
+  deriv_sq u_der (.clk(clk), .rst_n(rst_s_n), .in_valid(f_valid), .in_data(f_data), .out_valid(d_valid), .out_data(d_data));
+  mov_int  u_mov (.clk(clk), .rst_n(rst_s_n), .in_valid(d_valid), .in_data(d_data), .out_valid(m_valid), .out_data(m_data));
+  peak_det u_pk  (.clk(clk), .rst_n(rst_s_n), .in_valid(m_valid), .in_data(m_data), .out_valid(out_valid), .beat(beat), .rr(rr));
   always_ff @(posedge clk) begin
     if (!rst_s_n) begin filt <= 16'sd0; integ <= 24'd0; end
     else begin
       // TODO 2: keep filt and integ
-      //   Capture filt (when f_valid) and integ (when m_valid) in these flip-flops, so they are still correct when out_valid pulses.
+      if (f_valid) filt  <= f_data;
+      if (m_valid) integ <= m_data;
     end
   end
 endmodule
