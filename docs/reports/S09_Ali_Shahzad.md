@@ -8,7 +8,6 @@ Name / ID: Ali Shahzad / 479722    Task: S9 Pipeline integration (`rtl/yours/bea
 
 2. **How I know it works**
    * `sh tools/run_smoke.sh beat_pipe`: `beat_pipe smoke test: PASS (the first 400 samples match the golden model)`
-   * Joint run with S10, `sh tools/run_unit.sh beat_pipe` with `tb_beat_pipe.sv` from branch `qasim-s10`: `beat_pipe: PASS (3600 checks)`
    * XSim (Vivado 2018.2) at 25 MHz, 96 golden samples 64 clocks apart:
      `GOLDEN 96 samples, 2 beats, 0 mismatches: PASS`
      `LATENCY clocks after in_valid: fir_bp 32  deriv_sq 33  mov_int 34  peak_det/out_valid 35  (fir_bp busy 31 clocks)`
@@ -34,4 +33,4 @@ Name / ID: Ali Shahzad / 479722    Task: S9 Pipeline integration (`rtl/yours/bea
    * S10: latency is fixed at 35 clocks; `filt` changes at +32 and `integ` at +34, both hold until the next sample; `beat`/`rr` are only valid while `out_valid = 1`.
    * S11: samples must be at least 64 clocks apart (wait for `done`). A sample sent while `fir_bp` is busy is dropped, not queued.
    * Ports and instance names are exactly as in `docs/SPEC.md`.
-   * `rtl/yours/mov_int.sv` is **Sohaib's (S5) design, not mine**. He has no git access, so I pushed it on his behalf in the S9 pull request; `main` still has the empty template, and `beat_pipe` cannot pass on `main` without it. I did not change his code. It passes `sh tools/run_smoke.sh mov_int` and S6's testbench (`mov_int: PASS (12299 checks)`).
+   * `rtl/yours/mov_int.sv` is **Sohaib's (S5) design, not mine**. He has no git access, so I pushed it on his behalf in the S9 pull request; `main` still has the empty template, and `beat_pipe` cannot pass on `main` without it. I did not change his code. It passes `sh tools/run_smoke.sh mov_int`.
