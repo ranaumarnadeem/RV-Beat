@@ -26,9 +26,14 @@ def open_port(port, baud=115200, timeout=2.0):                      # GIVEN
 
 def parse_summary(line):
     """Turn the text line  'END n=1200 beats=8 bpm=69 sw=435 hw=48 mism=0'  into a dict {'n': 1200, 'beats': 8, 'bpm': 69, 'sw': 435, 'hw': 48, 'mism': 0}."""
-    # TODO 1: parse the summary line
-    #   Split the line at spaces, skip the first word ('END'), split every other word at '=' and convert the number with int().
-    return {}                                              # placeholder: replace it
+    words = line.split()                                   # 'END n=1200 beats=8 ...' -> ['END', 'n=1200', 'beats=8', ...]
+    if not words or words[0] != 'END':                     # the line must start with END, otherwise it is not a summary
+        raise ValueError('not a summary line: %r' % line)
+    result = {}
+    for word in words[1:]:                                 # skip 'END'
+        key, value = word.split('=')                       # 'bpm=69' -> 'bpm', '69'
+        result[key] = int(value)                           # store the number as an int
+    return result
 
 class BoardLink:
     def __init__(self, port='fake', baud=115200):
@@ -36,16 +41,24 @@ class BoardLink:
 
     def send_sample(self, x):
         """Send one ECG sample x (a Python int, -32768 .. 32767)."""
-        # TODO 2: send one sample
-        #   Write 3 bytes: 0xA6, the low byte of x, the high byte of x (x may be negative: use x & 0xFFFF first).
-        #   self.ser.write(bytes([...]))
+        u = x & 0xFFFF                                     # two's complement 16 bit: -1 -> 0xFFFF, -300 -> 0xFED4
+        lo = u & 0xFF                                      # low byte goes first (little endian)
+        hi = u >> 8                                        # high byte second
+        self.ser.write(bytes([0xA6, lo, hi]))              # command byte 0xA6 = "here is one sample"
 
     def read_packet(self):
         """Wait for the 7-byte answer and return it as a Packet. Raise TimeoutError if less than 7 bytes arrive, ValueError if the first byte is not 0xA5."""
-        # TODO 3: read and decode one packet
-        #   raw = self.ser.read(7)  ->  check len(raw) == 7 and raw[0] == 0xA5  ->  filt = signed 16 bit from raw[1], raw[2];  integ = unsigned from raw[3], raw[4];
-        #   beat = raw[5] & 1;  mismatch = (raw[5] >> 1) & 1;  bpm = raw[6].   Hint: int.from_bytes(raw[1:3], 'little', signed=True)
-        raise NotImplementedError('read_packet')           # placeholder: replace it
+        raw = self.ser.read(7)                             # pyserial returns FEWER bytes if the timeout (2 s) runs out
+        if len(raw) < 7:
+            raise TimeoutError('board answer too short: got %d of 7 bytes %r (board not answering? wrong port?)' % (len(raw), raw))
+        if raw[0] != 0xA5:
+            raise ValueError('bad packet header 0x%02X, expected 0xA5 (packet %s)' % (raw[0], raw.hex(' ')))
+        filt  = int.from_bytes(raw[1:3], 'little', signed=True)    # signed 16 bit: 0xFF 0xFF -> -1
+        integ = int.from_bytes(raw[3:5], 'little')                 # unsigned 16 bit: 0 .. 65535
+        beat     = raw[5] & 1                                      # flags bit0 = beat found in this sample
+        mismatch = (raw[5] >> 1) & 1                               # flags bit1 = hardware and software disagree
+        bpm   = raw[6]                                             # heart rate, 0 until two beats are known
+        return Packet(filt, integ, beat, mismatch, bpm)
 
     def process(self, x):                                           # GIVEN: one full round trip
         self.send_sample(x); return self.read_packet()
