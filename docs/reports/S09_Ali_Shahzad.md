@@ -17,6 +17,7 @@ Name / ID: Ali Shahzad / 479722    Task: S9 Pipeline integration (`rtl/yours/bea
    **Latency diagram:** Vivado 2018.2 XSim waveform screenshots, golden sample 91 (a beat, rr = 59):
    `docs/reports/S09_figures/beat_pipe_timing.png`: marker on `in_valid` at 233,300 ns, cursor on `out_valid` at 234,700 ns, Vivado ruler 1,400 ns = 35 clocks; the next sample enters 64 clocks later.
    `docs/reports/S09_figures/beat_pipe_stages.png`: `f_valid` 234,580 ns (+32), `d_valid` 234,620 ns (+33), `m_valid` 234,660 ns (+34), `out_valid` 234,700 ns (+35).
+   `docs/reports/S09_figures/beat_pipe_timing_diagram.png`: timing diagram drawn from the same XSim waveform, with the stage latencies, the 31 busy clocks of `fir_bp` and the 29-clock idle margin marked.
    1. A sample needs 35 clocks from `in_valid` to `out_valid`: `fir_bp` 32 (1 clock to load the sample, then 31 MAC clocks; the last one also registers the result), then one clock each for `deriv_sq`, `mov_int` and `peak_det`.
    2. `fir_bp` has one multiplier and ignores `in_valid` while busy, so a sample sent within its 31 busy clocks is lost (the 10-clock test above drops it).
    3. 64 clocks between samples cover the 35-clock pipeline with 29 clocks of margin, enough for `beat_periph` and the firmware to read `filt`, `integ`, `beat`, `rr` before the next sample.
