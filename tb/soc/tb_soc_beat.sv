@@ -93,10 +93,51 @@ module tb_soc_beat;
     //            pk[5][0] == beatv[i][0] (beat);  pk[5][1] == 0 (no hardware/software mismatch);
     //            pk[6] == expected heart rate (e_bpm; call expected_bpm_update(rrv[i]) first when beatv[i][0] and rrv[i] > 0).
     //     count a sample as good (nmatch) when everything matched; count beats in nbeats; use checks++ for every sample.
+    i = 0; pk_ok = 1;
+    while (i < NS && pk_ok) begin                                   // a missing packet sets pk_ok = 0 and ends the loop
+      send_sample(xv[i]);
+      recv_packet;
+      checks = checks + 1;
+      if (!pk_ok) fail(i, "no packet");
+      else begin
+        if (beatv[i][0] && rrv[i] > 0) expected_bpm_update(rrv[i]);  // the heart rate only changes on a beat with a known RR
+        if (beatv[i][0]) nbeats = nbeats + 1;
+        // === (not ==): an X anywhere (no vectors, undriven pin) must count as wrong
+        if (pk[0] === 8'hA5 &&                                                       // header
+            {pk[2], pk[1]} === y1v[i] &&                                             // filt
+            {pk[4], pk[3]} === ((mwv[i] > 24'd65535) ? 16'hFFFF : mwv[i][15:0]) &&   // integ, limited to 65535
+            pk[5][0] === beatv[i][0] &&                                              // beat flag
+            pk[5][1] === 1'b0 &&                                                     // no hardware/software mismatch
+            pk[6] === e_bpm[7:0])                                                    // heart rate
+          nmatch = nmatch + 1;
+        else begin
+          fail(i, "packet differs from golden model");             // fail() keeps at most 32 characters
+          if (errors < 10) begin
+            $display("    got:      header %h  filt %0d  integ %0d  beat %0d  mismatch %0d  bpm %0d",
+                     pk[0], $signed({pk[2], pk[1]}), {pk[4], pk[3]}, pk[5][0], pk[5][1], pk[6]);
+            $display("    expected: header a5  filt %0d  integ %0d  beat %0d  mismatch 0  bpm %0d",
+                     $signed(y1v[i]), (mwv[i] > 24'd65535) ? 65535 : mwv[i], beatv[i][0], e_bpm);
+          end
+        end
+      end
+      i = i + 1;
+    end
 
     // TODO 2: Test 2 - end of recording: the summary line
     //   send_byte(8'hE0); then read bytes with recv_byte until a newline (8'h0A) arrives (or recv_byte fails) and $display them as "BOARD: ...".
     //   Count a missing answer as an error.
+    send_byte(8'hE0);
+    checks = checks + 1;                                            // the summary is one more check (the last message prints checks - 1)
+    $write("BOARD: ");
+    ll = 0;
+    recv_byte(cb, cok);
+    while (cok && cb != 8'h0A && ll < 200) begin                    // print each character until the newline (200 = safety limit)
+      $write("%c", cb);
+      ll = ll + 1;
+      recv_byte(cb, cok);
+    end
+    $write("\n");
+    if (!cok || cb != 8'h0A) fail(-2, "no summary line after 0xE0");
 
     $display("SOC TB: checked %0d samples: %0d match the golden model, %0d differ; beats %0d; expected final bpm %0d", checks - 1, nmatch, errors, nbeats, e_bpm);
     if (errors == 0 && nmatch >= NS) $display("RESULT: ALL PASS");
