@@ -23,7 +23,7 @@ module mov_int (
   always_comb begin
     // TODO 1: running sum
     //   sum_n = sum + the new input - the oldest input (win[idx]).   Widen with {5'b0, ...} so nothing overflows.
-    sum_n = sum;                    // placeholder: replace it
+    sum_n = sum + {5'b0, in_data} - {5'b0, win[idx]};
   end
   always_ff @(posedge clk) begin
     out_valid <= 1'b0;
@@ -33,8 +33,13 @@ module mov_int (
     end else if (in_valid) begin
       // TODO 2: update the window
       //   Store the new input in win[idx];  idx <= idx + 1;  sum <= sum_n;
+      win[idx] <= in_data;
+      idx      <= idx + 5'd1;
+      sum      <= sum_n;
       // TODO 3: the output
       //   out_data <= sum_n >> 5  (that is bits [28:5]);  out_valid <= 1;
+      out_data  <= sum_n[28:5];
+      out_valid <= 1'b1;
     end
   end
 endmodule
