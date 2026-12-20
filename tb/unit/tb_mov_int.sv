@@ -1,63 +1,137 @@
 `timescale 1ns/1ps
-// =====================================================================================================================
-// tb_mov_int  -  unit testbench for mov_int.        Run:  bash tools/run_unit.sh mov_int
-//   Test 1: 3000 golden samples (tb/vectors/sq.hex -> mw.hex).   Test 2: directed tests of your own.
-// =====================================================================================================================
+// Unit test for the 32-sample moving integrator. Run: sh tools/run_unit.sh mov_int
 module tb_mov_int;
   localparam int N = 3000;
+  localparam int WINDOW_SIZE = 32;
+  localparam int MAX_ERROR_MESSAGES = 10;
+
   logic clk = 0, rst_n = 0;
   always #5 clk = ~clk;
   logic        in_valid = 0;
-  logic [23:0] in_data  = 0;
+  logic [23:0] in_data = 0;
   wire         out_valid;
   wire  [23:0] out_data;
-  mov_int dut (.clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_data(in_data), .out_valid(out_valid), .out_data(out_data));
 
-  logic [23:0] sqv [0:N-1];                                      // golden inputs
-  logic [23:0] mwv [0:N-1];                                      // golden expected outputs
-  integer i, j, errors = 0, checks = 0;
-  logic [23:0] got;
-  bit got_ok;
+  mov_int dut (
+    .clk(clk), .rst_n(rst_n),
+    .in_valid(in_valid), .in_data(in_data),
+    .out_valid(out_valid), .out_data(out_data)
+  );
 
-  // ---------------------------------------------- helpers (given) ----------------------------------------------
-  task automatic do_reset;
-    begin rst_n = 0; repeat (2) @(negedge clk); rst_n = 1; @(negedge clk); end
+  logic [23:0] sqv [0:N-1];
+  logic [23:0] mwv [0:N-1];
+  int errors = 0, checks = 0;
+
+  task automatic report_error(input string test_name, input int step, input string detail);
+    errors++;
+    if (errors <= MAX_ERROR_MESSAGES)
+      $display("FAIL %s step %0d: %s", test_name, step, detail);
   endtask
-  task automatic send_sample(input logic [23:0] v, input int gap);   // ONE sample, wait for out_valid (max 100 clocks), then 'gap' idle clocks
-    int t;
-    begin
-      in_data = v; in_valid = 1; @(negedge clk); in_valid = 0;
-      t = 0; while (!out_valid && t < 100) begin @(negedge clk); t = t + 1; end
-      got_ok = out_valid; got = out_data;
-      repeat (gap) @(negedge clk);
+
+  // Drive at a falling edge and check after the next rising edge has updated the outputs.
+  task automatic check_cycle(
+    input string test_name,
+    input int step,
+    input logic valid,
+    input logic [23:0] sample_value,
+    input logic [23:0] expected_data
+  );
+    logic previous_valid;
+    logic [23:0] previous_data;
+
+    previous_valid = out_valid;
+    previous_data = out_data;
+    in_valid = valid;
+    in_data = sample_value;
+    // Input changes must take effect only after the rising edge.
+    #1;
+    if (rst_n && (out_valid !== previous_valid ||
+                  (previous_valid === 1'b1 && out_data !== previous_data))) begin
+      report_error(test_name, step, "output changed before the rising edge");
+    end
+
+    @(negedge clk);
+    checks++;
+    if (out_valid !== valid) begin
+      report_error(test_name, step, $sformatf("out_valid=%b, expected %b", out_valid, valid));
+    end else if (valid && (out_data !== expected_data)) begin
+      report_error(test_name, step, $sformatf("in_data=%06h, out_data=%06h, expected %06h",
+                                             sample_value, out_data, expected_data));
     end
   endtask
-  task automatic check(input integer tag, input logic [23:0] expected);
-    begin
-      checks = checks + 1;
-      if (!got_ok) begin errors = errors + 1; if (errors < 10) $display("FAIL check %0d: out_valid never came", tag); end
-      else if (got !== expected) begin errors = errors + 1; if (errors < 10) $display("FAIL check %0d: got %0d, expected %0d", tag, got, expected); end
-    end
+
+  task automatic do_reset(input string test_name);
+    rst_n = 0;
+    for (int cycle = 1; cycle <= 2; cycle++)
+      check_cycle(test_name, cycle, 1'b0, 24'd0, 24'd0);
+    rst_n = 1;
   endtask
-  // ----------------------------------------------------------------------------------------------------------------
+
+  // Average of a window containing 'count' copies of value and zeros elsewhere.
+  function automatic logic [23:0] filled_average(input logic [23:0] value, input int count);
+    int unsigned sum;
+    sum = {8'b0, value} * count;
+    return 24'(sum / WINDOW_SIZE);
+  endfunction
+
+  task automatic check_constant(
+    input string test_name, input logic [23:0] value, input int sample_count
+  );
+    for (int n = 1; n <= sample_count; n++)
+      check_cycle(test_name, n, 1'b1, value,
+                  filled_average(value, (n < WINDOW_SIZE) ? n : WINDOW_SIZE));
+  endtask
+
   initial begin
     $readmemh("tb/vectors/sq.hex", sqv);
     $readmemh("tb/vectors/mw.hex", mwv);
-    repeat (4) @(negedge clk); rst_n = 1; repeat (2) @(negedge clk);
+    for (int i = 0; i < N; i++) begin
+      if ($isunknown(sqv[i]) || $isunknown(mwv[i])) begin
+        $display("mov_int: FAIL (missing or unknown golden vector at index %0d)", i);
+        $finish;
+      end
+    end
 
-    // TODO 1: Test 1 - the golden vectors
-    //   For every sample i = 0 .. N-1:   send_sample(sqv[i], 3);   check(i, mwv[i]);
+    @(negedge clk);
+    do_reset("golden reset");
+    for (int i = 0; i < N; i++) begin
+      check_cycle("golden sample", i, 1'b1, sqv[i], mwv[i]);
+      repeat (3) check_cycle("golden idle after sample", i, 1'b0, 24'd0, 24'd0);
+    end
 
-    // TODO 2: Test 2 - directed tests
-    //   Write at least THREE directed tests of your own. Use do_reset to start each from an empty window. Ideas:
-    //    a) constant input 1000 for 40 samples: output number n (n = 1..32) is (1000*n) >> 5, and from n = 32 on it stays 1000.
-    //    b) largest input 24'hFFFFFF for 40 samples: the sum needs 29 bits; after 32 inputs the output must be 24'hFFFFFF (no overflow!).
-    //    c) the window must forget: 32 inputs of 1000, then zeros: the first zero gives (31*1000)>>5 = 968, after 32 zeros the output is 0.
-    //    d) after do_reset the old values must be gone.
+    // Consecutive samples cover the zero-padded ramp and the steady average.
+    do_reset("constant reset");
+    check_constant("constant 1000", 24'd1000, 40);
 
-    if (errors == 0 && checks >= N) $display("mov_int: PASS (%0d checks)", checks);
-    else if (checks < N)            $display("mov_int: INCOMPLETE TESTBENCH (%0d checks done, the golden test alone needs %0d)", checks, N);
-    else                            $display("mov_int: FAIL (%0d errors)", errors);
+    // The full window sum needs 29 bits to reach 24'hFFFFFF after averaging.
+    do_reset("maximum reset");
+    check_constant("maximum input", 24'hFFFFFF, 40);
+
+    // Each valid zero evicts one old value. The first output is 968, the last is 0.
+    do_reset("eviction reset");
+    check_constant("eviction fill", 24'd1000, WINDOW_SIZE);
+    for (int n = 1; n <= WINDOW_SIZE; n++)
+      check_cycle("eviction", n, 1'b1, 24'd0, filled_average(24'd1000, WINDOW_SIZE - n));
+
+    // An invalid gap longer than the window must neither add data nor age the impulse.
+    do_reset("idle gap reset");
+    check_cycle("idle gap impulse", 1, 1'b1, 24'd3200, 24'd100);
+    for (int n = 1; n <= 40; n++)
+      check_cycle("idle gap", n, 1'b0, 24'hFFFFFF, 24'd0);
+    for (int n = 1; n < WINDOW_SIZE; n++)
+      check_cycle("impulse retained", n, 1'b1, 24'd0, 24'd100);
+    check_cycle("impulse evicted", WINDOW_SIZE, 1'b1, 24'd0, 24'd0);
+
+    // Reset a populated window and send enough samples to replace every old slot.
+    do_reset("initial reset");
+    check_constant("before midstream reset", 24'd2048, 35);
+    do_reset("midstream reset");
+    check_constant("after midstream reset", 24'd1024, 33);
+
+    if (errors == 0)
+      $display("mov_int: PASS (%0d checks)", checks);
+    else
+      $display("mov_int: FAIL (%0d errors in %0d checks)", errors, checks);
     $finish;
   end
 endmodule
