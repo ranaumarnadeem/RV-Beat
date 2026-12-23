@@ -16,27 +16,39 @@ def main():
     ap.add_argument('--port', default='fake'); ap.add_argument('--n', type=int, default=600, help='number of golden samples to send (max 3000)')
     args = ap.parse_args()
     xs, ref = ecg_source.golden(args.n); n = len(xs)
-    board = link.BoardLink(args.port); board.reset()
     errors = 0; checks = 0; rr_list = []
+    try: board = link.BoardLink(args.port); board.reset()
+    except Exception as e: print('selftest: FAIL (no board on port %s: %s)' % (args.port, e)); return 1
+
+    def problem(text):                                              # count one error, print only the first 5
+        nonlocal errors; errors += 1
+        if errors <= 5: print('  ' + text)
 
     def expected_bpm(i):                                            # the heart rate the firmware must report after sample i
         if ref['beat'][i] and ref['rr'][i] > 0: rr_list.append(ref['rr'][i])
         return ecg_model.bpm_from_rr(rr_list)
 
-    # TODO 1: Test 1 - golden samples
-    #   For every sample i: p = board.process(xs[i]).  Compare: p.filt == ref['filt'][i];  p.integ == min(ref['mw'][i], 65535);  p.beat == ref['beat'][i];
-    #   p.mismatch == 0;  p.bpm == expected_bpm(i)  (call expected_bpm(i) exactly once per sample).  Count every sample in 'checks',
-    #   every wrong one in 'errors', and print the first 5 problems (sample number, what was received, what was expected).
-    #   If board.process raises an exception (timeout / bad header) count an error, print it and stop the loop.
+    want = [link.Packet(ref['filt'][i], min(ref['mw'][i], 65535), ref['beat'][i], 0, expected_bpm(i)) for i in range(n)]
 
-    # TODO 2: Test 2 - summary line and reset
-    #   s = board.finish()  ->  s['n'] must equal n and s['mism'] must be 0.   Then board.reset() and send the first 100 samples AGAIN:
-    #   the packets must be identical to the first run (use ref['filt'], ref['beat'] of those samples). Count errors as above.
+    def send(count, name):                                          # send the first 'count' samples and compare every answer packet
+        nonlocal checks
+        for i in range(count):
+            checks += 1; got = board.process(xs[i])
+            if got != want[i]: problem('%s, sample %d: received %s, expected %s' % (name, i, got, want[i]))
+
+    try:
+        # Test 1 - golden samples
+        send(n, 'test 1')
+        # Test 2 - summary line, then reset: the first samples must give the same packets again
+        s = board.finish(); checks += 1
+        if s['n'] != n or s['mism'] != 0: problem('summary: received n=%d mism=%d, expected n=%d mism=0' % (s['n'], s['mism'], n))
+        board.reset(); send(min(n, 100), 'test 2 (after reset)')
+    except Exception as e:                                          # timeout, bad header, cable pulled out: no point in going on
+        errors += 1; print('  stopped at check %d: %s: %s' % (checks, type(e).__name__, e))
 
     board.close()
-    if errors == 0 and checks >= n: print('selftest: PASS (%d checks)' % checks); return 0
-    if checks < n:                  print('selftest: INCOMPLETE (%d checks, expected at least %d)' % (checks, n)); return 1
-    print('selftest: FAIL (%d errors)' % errors); return 1
+    if errors: print('selftest: FAIL (%d errors)' % errors); return 1
+    print('selftest: PASS (%d checks)' % checks); return 0
 
 if __name__ == '__main__':
     sys.exit(main())
