@@ -77,6 +77,7 @@ The FPGA build targets the **Digilent Nexys A7-100T**. `make fpga` builds the bi
 - This repository has no recorded test on a physical board yet. The hardware results come from simulation and the Vivado build.
 - `pc/selftest.py`, the acceptance test for a real board, is unfinished, so `make test` reports it as `INCOMPLETE`.
 - The starter kit was written for a Basys 3, and the specification and system diagram still name that board. `fpga/basys3.xdc` is an unfilled template.
+- The detector can miss abnormal, wide beats. One is visible about 28 seconds into the real recording.
 - This is a teaching project, **not a medical device**.
 
 ## Team
