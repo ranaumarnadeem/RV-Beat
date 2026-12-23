@@ -23,15 +23,40 @@ def main():
         if ref['beat'][i] and ref['rr'][i] > 0: rr_list.append(ref['rr'][i])
         return ecg_model.bpm_from_rr(rr_list)
 
-    # TODO 1: Test 1 - golden samples
-    #   For every sample i: p = board.process(xs[i]).  Compare: p.filt == ref['filt'][i];  p.integ == min(ref['mw'][i], 65535);  p.beat == ref['beat'][i];
-    #   p.mismatch == 0;  p.bpm == expected_bpm(i)  (call expected_bpm(i) exactly once per sample).  Count every sample in 'checks',
-    #   every wrong one in 'errors', and print the first 5 problems (sample number, what was received, what was expected).
-    #   If board.process raises an exception (timeout / bad header) count an error, print it and stop the loop.
+    def report(msg):                                                # print only the first 5 problems
+        if errors <= 5: print('  ' + msg)
 
-    # TODO 2: Test 2 - summary line and reset
-    #   s = board.finish()  ->  s['n'] must equal n and s['mism'] must be 0.   Then board.reset() and send the first 100 samples AGAIN:
-    #   the packets must be identical to the first run (use ref['filt'], ref['beat'] of those samples). Count errors as above.
+    # ---- Test 1: golden samples - check EVERY answer packet ----
+    first = []                                                      # packets of the first 100 samples, for test 2
+    for i in range(n):
+        want_bpm = expected_bpm(i)                                  # exactly once per sample (it remembers the RR intervals)
+        try:
+            p = board.process(xs[i])
+        except Exception as e:                                      # timeout or bad header: the board is not answering properly
+            missing = n - i                                         # this sample and all later ones got no answer:
+            checks += missing; errors += missing                    # count each of them as a failed check, then stop
+            report('sample %d: no valid packet (%s: %s) - stopping, %d samples unanswered' % (i, type(e).__name__, e, missing)); break
+        want = (ref['filt'][i], min(ref['mw'][i], 65535), ref['beat'][i], 0, want_bpm)
+        got  = (p.filt, p.integ, p.beat, p.mismatch, p.bpm)
+        checks += 1
+        if got != want:
+            errors += 1; report('sample %d: got (filt, integ, beat, mismatch, bpm) = %s, expected %s' % (i, got, want))
+        if i < 100: first.append(got)
+
+    # ---- Test 2: the summary line, then reset and replay the first 100 samples ----
+    try:
+        s = board.finish(); checks += 1
+        print('  board summary:', ' '.join('%s=%s' % kv for kv in s.items()))
+        if s.get('n') != n or s.get('mism') != 0:
+            errors += 1; report('summary: n=%s (expected %d), mism=%s (expected 0)' % (s.get('n'), n, s.get('mism')))
+        board.reset()
+        for i in range(len(first)):
+            p = board.process(xs[i]); checks += 1
+            got = (p.filt, p.integ, p.beat, p.mismatch, p.bpm)
+            if got != first[i]:
+                errors += 1; report('after reset, sample %d: got %s, first run gave %s' % (i, got, first[i]))
+    except Exception as e:
+        checks += 1; errors += 1; report('test 2: %s: %s' % (type(e).__name__, e))
 
     board.close()
     if errors == 0 and checks >= n: print('selftest: PASS (%d checks)' % checks); return 0
