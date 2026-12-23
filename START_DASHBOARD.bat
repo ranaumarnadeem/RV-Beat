@@ -17,6 +17,6 @@ if errorlevel 1 (
   echo.
   echo Install Python 3.10 or later and run:
   echo   python -m pip install -r pc\requirements-dashboard.txt
-  echo See docs\S19_DASHBOARD.md for setup and troubleshooting.
+  echo See README.md.
   pause
 )
