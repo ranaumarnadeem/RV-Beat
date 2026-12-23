@@ -1,103 +1,102 @@
-# RV-Beat - student pack  (START HERE)
+# RV-Beat
 
-### Group 3 · S19 PC dashboard
+**An ECG heartbeat monitor on an FPGA, with a beat detector built in hardware next to a RISC-V processor.**
 
-Shahzaib Ahmed's white-and-green dashboard streams a recording at 250 Hz and displays the ECG, detector events, heart-rate trend, and cycle comparison. From this folder, install the dependencies and start a board-free demo.
+A PC streams an ECG recording to the board over USB. For every sample, the firmware runs the same beat detector twice: once in C on the processor and once in our Verilog peripheral. It checks that both answers match, counts the clock cycles each one took, and sends the result back to a live dashboard.
+
+![RV-Beat dashboard](docs/figures/s19_dashboard.png)
+
+## Results
+
+| | |
+|---|---|
+| Software detector | about 436 clock cycles per sample |
+| Hardware detector | 48 clock cycles per sample, **about 9 times faster** |
+| Hardware vs software | 0 mismatches over 3000 samples |
+| FPGA (Nexys A7-100T, 25 MHz) | 3,635 LUTs (5.7%), 1,836 registers, 7 DSPs, timing met |
+
+The firmware measures the cycles itself. The included RISC-V simulator (3000 samples) and the full Verilog simulation (300 samples) give the same counts. The FPGA numbers come from the routed Vivado build in the [FPGA report](docs/reports/S20_Hamza_Yaqoob.md).
+
+## Try it (no board needed)
+
+On Ubuntu, or Windows with WSL:
 
 ```sh
-python -m pip install -r pc/requirements-dashboard.txt
-python pc/dashboard.py --port fake --source sweep --seconds 60
+git clone https://github.com/ranaumarnadeem/cao-g3.git
+cd cao-g3
+sh setup.sh       # installs Icarus Verilog, the RISC-V compiler and the Python packages
+make demo         # opens the live dashboard with a simulated board
 ```
 
-Windows users can also open `START_DASHBOARD.bat` after installing the dependencies. See the [dashboard README and screenshot](docs/S19_DASHBOARD.md) for controls, exports, and test instructions.
+| Command | What it does |
+|---|---|
+| `make demo PORT=iss` | dashboard with the real firmware on the RISC-V simulator |
+| `make demo SOURCE=real` | plays a real ECG recording instead of the synthetic one |
+| `make test` | runs the module, firmware and PC tests |
+| `make test-full` | also simulates the whole system and the FPGA top level |
+| `make unit M=fir_bp` | runs one testbench |
 
-**RV-Beat** is an ECG heartbeat monitor built on an FPGA: a PC streams an ECG recording over a USB cable, a RISC-V processor receives it, a **hardware beat detector
-(that your team writes)** finds the heartbeats, the firmware (also written by your team) reports the heart rate, and a PC dashboard plots everything live.
-20 students build it together in 4 weeks, each with a budget of **at most 12 hours**. Read the **Student Manual** (given by your instructor) for the
-timeline and for your personal task card. This file is the quick reference for the folder you just unzipped.
+To run only the dashboard on Windows without WSL, install Python 3.10 or newer, run `python -m pip install -r pc/requirements-dashboard.txt`, then open `START_DASHBOARD.bat`.
 
-## 1. First 15 minutes
-```
-unzip the pack, open a terminal in the folder "RVBeat" (the folder that contains README_FIRST.md), then:
-sh tools/check_setup.sh          # shows which tools are missing and how to install them
-sh tools/status.sh               # runs every test; at the beginning most lines say FAIL / INCOMPLETE - that is normal
-```
-Windows users: use WSL (Ubuntu) - everything here is tested on Linux. Run every command from the **project root** (the folder with this file).
+## How it works
 
-## 2. Folder map
-```
-RVBeat/
-  README_FIRST.md              this file
-  docs/SPEC.md                 THE reference sheet: memory map, registers, serial protocol, the algorithm, the fixed ports of all modules
-  docs/reports/TEMPLATE.md     the 1-page note every student hands in
-  rtl/
-    given/                     the processor and the ordinary peripherals (core, memories, UART ...). Finished and tested: do NOT edit
-    include/                   fir_coeffs.svh (the 31 filter coefficients), rvd_defs.svh. Do NOT edit
-    yours/                     THE 7 MODULES THE STUDENTS WRITE  (S1,S3,S5,S7,S9,S11,S13 - one file each, with TODO comments)
-  tb/
-    unit/                      the 6 unit testbenches (S2,S4,S6,S8,S10,S12 write them - TODO comments)
-    smoke/                     tiny checks for DESIGNERS: "does my module match the golden model on the first samples?"  (given)
-    soc/                       tb_soc_beat.sv (S14 writes the checking part) and tb_fpga_top.sv (given): the whole system in simulation
-    vectors/                   the golden test data (x.hex = input, y1/sq/mw/beat/rr.hex = expected results) made by tools/ecg_model.py
-  fw/                          firmware in C: sw_pipeline.c (S15), main.c (S16), host_test.c (S17); Makefile, startup, linker script given
-    prebuilt/                  a ready-made reference firmware image: use ONLY to unblock yourself (PREBUILT=1), never hand it in as your own work
-  pc/                          PC software in Python: link.py (S18), dashboard.py (S19), selftest.py (S17); ecg_source.py, fake_board.py given; data/ = ECG recordings
-  fpga/                        fpga_top.sv + basys3.xdc (S20); clk_gen.sv, seg7_bpm.sv, build.tcl, program.tcl, sim_models/ given
-  tools/                       scripts and the golden model (ecg_model.py)
-```
+![System diagram](docs/figures/system_diagram.png)
 
-## 3. The commands you will use
-| What | Command (from the project root) |
-|------|--------------------------------|
-| *Designer:* does my module match the golden model? | `sh tools/run_smoke.sh fir_bp`   (also: deriv_sq, mov_int, peak_det, beat_pipe) |
-| *Designer / Verifier:* module + testbench together | `sh tools/run_unit.sh fir_bp`   (also deriv_sq, mov_int, peak_det, beat_pipe, beat_periph) |
-| Look at the golden numbers of a stage | `python3 tools/ecg_model.py fir 20`   (also deriv, mov, peak, pipe) |
-| Everything at a glance | `sh tools/status.sh`     (`sh tools/status.sh rtl tb full` adds the slow system tests) |
-| Build the firmware | `make -C fw`           (test only the C pipeline on the PC: `make -C fw host_test`) |
-| Whole SoC in simulation with firmware | `sh tools/run_soc.sh 300`   (add `PREBUILT=1` in front to use the reference firmware) |
-| FPGA top level in simulation | `sh tools/run_top.sh` |
-| PC software without a board | `python3 pc/dashboard.py --port fake`   or   `--port iss` (the real firmware on a RISC-V simulator) |
-| PC acceptance test of a board | `python3 pc/selftest.py --port COM5`   (`/dev/ttyUSB1` on Linux; `fake` and `iss` also work) |
-| Look at waveforms | add `$dumpfile("w.vcd"); $dumpvars;` to your testbench, run it, open `w.vcd` in `gtkwave` |
+The detector follows the Pan-Tompkins method, at 250 samples per second and in integer maths only:
 
-## 4. Rules of the game
-1. **Ports are fixed.** Never rename, reorder, resize or add a port of any module (they are listed in `docs/SPEC.md`). Everybody's work must plug together without discussion.
-2. **Edit only your own file(s).** If you find a bug in somebody else's part, tell them (and the instructor) - do not "fix" it silently.
-3. **Designers and verifiers work blind:** the designer writes the module from the specification, the verifier writes the testbench from the specification. Only when both are ready do you
-   run them together. Disagreements are settled by the specification and the golden model (`tools/ecg_model.py`) - a bug can be on either side.
-4. **Every test must pass honestly.** A testbench that prints PASS without checking anything is worthless - the instructor will run mutants (modules with hidden bugs) against your testbench.
-5. **Time budget: at most 12 hours in total.** If you are stuck for more than 45 minutes, ask. Tell your partner / the instructor early if you will miss your deadline: the instructor has a fallback for every module.
-6. **Hand-in:** your file(s) + the 1-page note `docs/reports/TEMPLATE.md` (copy it to `docs/reports/Sxx_yourname.md`) at the deadline on your task card.
-7. AI tools: you may use them to understand things; you must be able to explain every line you hand in. Verification students: a test you cannot explain does not count.
+| Stage | Module | What it does |
+|---|---|---|
+| 1 | [`fir_bp`](rtl/yours/fir_bp.sv) | 31-tap band-pass filter, 5 to 15 Hz: removes drift, muscle noise and mains hum |
+| 2 | [`deriv_sq`](rtl/yours/deriv_sq.sv) | slope, then square: makes the steep heartbeat spike stand out |
+| 3 | [`mov_int`](rtl/yours/mov_int.sv) | average of the last 32 values: turns each beat into one smooth hump |
+| 4 | [`peak_det`](rtl/yours/peak_det.sv) | adaptive threshold: finds the beats and the time between them |
 
-## 5. Who writes what
-| ID | Task | You write | Days |
-|----|------|-----------|------|
-| S1 | FIR band-pass filter - design | `rtl/yours/fir_bp.sv` | 1 - 7 |
-| S2 | FIR band-pass filter - verification | `tb/unit/tb_fir_bp.sv` | 1 - 7 |
-| S3 | Derivative + square - design, then lint check | `rtl/yours/deriv_sq.sv`, lint note | 1 - 5, 15 - 17 |
-| S4 | Derivative + square - verification, then waveform figures | `tb/unit/tb_deriv_sq.sv`, figures | 1 - 5, 11 - 14 |
-| S5 | Moving integrator - design, then prior-art search (papers) | `rtl/yours/mov_int.sv`, literature note | 1 - 5, 8 - 12 |
-| S6 | Moving integrator - verification, then prior-art search (patents) | `tb/unit/tb_mov_int.sv`, patent note | 1 - 5, 8 - 12 |
-| S7 | Peak detector - design | `rtl/yours/peak_det.sv` | 1 - 7 |
-| S8 | Peak detector - verification | `tb/unit/tb_peak_det.sv` | 1 - 7 |
-| S9 | Pipeline integration, then latency diagram | `rtl/yours/beat_pipe.sv`, diagram | 8 - 14 |
-| S10 | Pipeline verification, then test plan | `tb/unit/tb_beat_pipe.sv`, test plan | 8 - 16 |
-| S11 | Memory-mapped peripheral - design | `rtl/yours/beat_periph.sv` | 8 - 12 |
-| S12 | Memory-mapped peripheral - verification | `tb/unit/tb_beat_periph.sv` | 8 - 12 |
-| S13 | SoC integration + integration captain | `rtl/yours/soc_top.sv`, release package | 15 - 21 |
-| S14 | Full-system verification | `tb/soc/tb_soc_beat.sv` | 15 - 21 |
-| S15 | The detector in C | `fw/sw_pipeline.c` | 2 - 12 |
-| S16 | Firmware main loop | `fw/main.c` | 10 - 17 |
-| S17 | Software + board test | `fw/host_test.c`, `pc/selftest.py` | 11 - 13, 18 - 21 |
-| S18 | PC serial link, then demo script | `pc/link.py`, demo script | 2 - 10, 22 - 27 |
-| S19 | PC live dashboard | `pc/dashboard.py` | 10 - 19 |
-| S20 | FPGA top level, constraints, Vivado, board bring-up | `fpga/fpga_top.sv`, `fpga/basys3.xdc`, reports | 3 - 9, 15 - 23 |
+[`beat_pipe`](rtl/yours/beat_pipe.sv) chains the stages, [`beat_periph`](rtl/yours/beat_periph.sv) gives the processor registers to control them, and [`soc_top`](rtl/yours/soc_top.sv) connects everything. The memory map, serial protocol and exact arithmetic are in [docs/SPEC.md](docs/SPEC.md).
 
-## 6. If something goes wrong
-* `iverilog: command not found` -> install it (see `sh tools/check_setup.sh`).
-* `INCOMPLETE TESTBENCH` -> the testbench has TODOs left; the golden test alone needs 3000 checks.
-* `COMPILE ERROR` -> read the first message: it names the file and line. A missing `;` or `end` is the usual reason.
-* `out_valid never came` -> your module never raises `out_valid`: check `rst_n`, `in_valid` and your state machine.
-* Output is `x` (unknown) in the printout -> a register is never reset or never assigned: look at the reset branch.
-* Everything passes in simulation but the board does nothing -> that is the FPGA student's department: check `RsRx/RsTx` pin names, the reset button and `timing.rpt`.
+Hardware, firmware and testbenches are all checked against one Python reference model, [`tools/ecg_model.py`](tools/ecg_model.py).
+
+## Folders
+
+| Folder | Contents |
+|---|---|
+| `rtl/yours/` | the seven hardware modules we designed |
+| `rtl/given/` | the RISC-V core (RV32I + MUL), memories and UART, supplied by the course |
+| `tb/` | testbenches and reference data |
+| `fw/` | firmware in C |
+| `pc/` | dashboard, serial link, simulated board and ECG recordings |
+| `fpga/` | board top level, pin constraints and Vivado scripts |
+| `tools/` | reference model, RISC-V simulator and test scripts, supplied by the course |
+| `docs/` | specification, figures, student reports and the [student guide](docs/STUDENT_GUIDE.md) |
+
+## Running it on a board
+
+The FPGA build targets the **Digilent Nexys A7-100T**. `make fpga` builds the bitstream with Vivado. Pins, programming and the Windows build script are in [fpga/README_S20.md](fpga/README_S20.md).
+
+## Known limits
+
+- This repository has no recorded test on a physical board yet. The hardware results come from simulation and the Vivado build.
+- `pc/selftest.py`, the acceptance test for a real board, is unfinished, so `make test` reports it as `INCOMPLETE`.
+- The starter kit was written for a Basys 3, and the specification and system diagram still name that board. `fpga/basys3.xdc` is an unfilled template.
+- This is a teaching project, **not a medical device**.
+
+## Team
+
+Built by 20 students (Group 3) for Computer Architecture and Organization at NUST SEECS.
+
+| Part | Design | Verification |
+|---|---|---|
+| Band-pass filter | Safa Shahzad | Rana Umar Nadeem |
+| Derivative and square | Syeda Musfirah Hamid | Muhammad Hassan Bilal |
+| Moving integrator | Muhammad Sohaib Aslam | Muhammad Sanan Khan |
+| Peak detector | Shawaiz Haider | Muhammad Ali Hassan |
+| Pipeline | Ali Shahzad | Muhammad Qasim Ali |
+| Memory-mapped peripheral | Farhan Tariq | Muhammad Abdullah Sajid |
+| Full system (SoC) | Aliza Ghani | Abdullah Latif |
+| Firmware | Muhammad Faheel Ur Rehman, Filza Umar | Muhammad Ahsan Shahzad |
+| PC serial link | Ishfaq Ali | |
+| PC dashboard | Shahzaib Ahmed | |
+| FPGA top level and build | Hamza Yaqoob | |
+
+## Credits
+
+The real ECG recording is an excerpt of record 208 of the [MIT-BIH Arrhythmia Database](https://physionet.org/content/mitdb/) (PhysioNet), used under the Open Data Commons Attribution License. Citations are in [pc/data/DATA_LICENSE.txt](pc/data/DATA_LICENSE.txt).
