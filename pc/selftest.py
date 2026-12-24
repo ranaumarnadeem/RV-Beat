@@ -16,14 +16,17 @@ def main():
     ap.add_argument('--port', default='fake'); ap.add_argument('--n', type=int, default=600, help='number of golden samples to send (max 3000)')
     args = ap.parse_args()
     xs, ref = ecg_source.golden(args.n); n = len(xs)
-    board = link.BoardLink(args.port); board.reset()
+    try:
+        board = link.BoardLink(args.port); board.reset()
+    except Exception as e:                                          # wrong port, no cable, board not programmed
+        print('selftest: FAIL (no board on port %s: %s)' % (args.port, e)); return 1
     errors = 0; checks = 0; rr_list = []
 
     def expected_bpm(i):                                            # the heart rate the firmware must report after sample i
         if ref['beat'][i] and ref['rr'][i] > 0: rr_list.append(ref['rr'][i])
         return ecg_model.bpm_from_rr(rr_list)
 
-    def report(msg):                                                # print only the first 5 problems
+    def report(msg):                                                # print only the first 5 wrong packets (the reason for stopping is always printed)
         if errors <= 5: print('  ' + msg)
 
     # ---- Test 1: golden samples - check EVERY answer packet ----
@@ -35,7 +38,7 @@ def main():
         except Exception as e:                                      # timeout or bad header: the board is not answering properly
             missing = n - i                                         # this sample and all later ones got no answer:
             checks += missing; errors += missing                    # count each of them as a failed check, then stop
-            report('sample %d: no valid packet (%s: %s) - stopping, %d samples unanswered' % (i, type(e).__name__, e, missing)); break
+            print('  sample %d: no valid packet (%s: %s) - stopping, %d samples unanswered' % (i, type(e).__name__, e, missing)); break
         want = (ref['filt'][i], min(ref['mw'][i], 65535), ref['beat'][i], 0, want_bpm)
         got  = (p.filt, p.integ, p.beat, p.mismatch, p.bpm)
         checks += 1
@@ -56,7 +59,7 @@ def main():
             if got != first[i]:
                 errors += 1; report('after reset, sample %d: got %s, first run gave %s' % (i, got, first[i]))
     except Exception as e:
-        checks += 1; errors += 1; report('test 2: %s: %s' % (type(e).__name__, e))
+        checks += 1; errors += 1; print('  test 2: %s: %s' % (type(e).__name__, e))
 
     board.close()
     if errors == 0 and checks >= n: print('selftest: PASS (%d checks)' % checks); return 0
