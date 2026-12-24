@@ -16,39 +16,52 @@ def main():
     ap.add_argument('--port', default='fake'); ap.add_argument('--n', type=int, default=600, help='number of golden samples to send (max 3000)')
     args = ap.parse_args()
     xs, ref = ecg_source.golden(args.n); n = len(xs)
+    board = link.BoardLink(args.port); board.reset()
     errors = 0; checks = 0; rr_list = []
-    try: board = link.BoardLink(args.port); board.reset()
-    except Exception as e: print('selftest: FAIL (no board on port %s: %s)' % (args.port, e)); return 1
-
-    def problem(text):                                              # count one error, print only the first 5
-        nonlocal errors; errors += 1
-        if errors <= 5: print('  ' + text)
 
     def expected_bpm(i):                                            # the heart rate the firmware must report after sample i
         if ref['beat'][i] and ref['rr'][i] > 0: rr_list.append(ref['rr'][i])
         return ecg_model.bpm_from_rr(rr_list)
 
-    want = [link.Packet(ref['filt'][i], min(ref['mw'][i], 65535), ref['beat'][i], 0, expected_bpm(i)) for i in range(n)]
+    def report(msg):                                                # print only the first 5 problems
+        if errors <= 5: print('  ' + msg)
 
-    def send(count, name):                                          # send the first 'count' samples and compare every answer packet
-        nonlocal checks
-        for i in range(count):
-            checks += 1; got = board.process(xs[i])
-            if got != want[i]: problem('%s, sample %d: received %s, expected %s' % (name, i, got, want[i]))
+    # ---- Test 1: golden samples - check EVERY answer packet ----
+    first = []                                                      # packets of the first 100 samples, for test 2
+    for i in range(n):
+        want_bpm = expected_bpm(i)                                  # exactly once per sample (it remembers the RR intervals)
+        try:
+            p = board.process(xs[i])
+        except Exception as e:                                      # timeout or bad header: the board is not answering properly
+            missing = n - i                                         # this sample and all later ones got no answer:
+            checks += missing; errors += missing                    # count each of them as a failed check, then stop
+            report('sample %d: no valid packet (%s: %s) - stopping, %d samples unanswered' % (i, type(e).__name__, e, missing)); break
+        want = (ref['filt'][i], min(ref['mw'][i], 65535), ref['beat'][i], 0, want_bpm)
+        got  = (p.filt, p.integ, p.beat, p.mismatch, p.bpm)
+        checks += 1
+        if got != want:
+            errors += 1; report('sample %d: got (filt, integ, beat, mismatch, bpm) = %s, expected %s' % (i, got, want))
+        if i < 100: first.append(got)
 
+    # ---- Test 2: the summary line, then reset and replay the first 100 samples ----
     try:
-        # Test 1 - golden samples
-        send(n, 'test 1')
-        # Test 2 - summary line, then reset: the first samples must give the same packets again
         s = board.finish(); checks += 1
-        if s['n'] != n or s['mism'] != 0: problem('summary: received n=%d mism=%d, expected n=%d mism=0' % (s['n'], s['mism'], n))
-        board.reset(); send(min(n, 100), 'test 2 (after reset)')
-    except Exception as e:                                          # timeout, bad header, cable pulled out: no point in going on
-        errors += 1; print('  stopped at check %d: %s: %s' % (checks, type(e).__name__, e))
+        print('  board summary:', ' '.join('%s=%s' % kv for kv in s.items()))
+        if s.get('n') != n or s.get('mism') != 0:
+            errors += 1; report('summary: n=%s (expected %d), mism=%s (expected 0)' % (s.get('n'), n, s.get('mism')))
+        board.reset()
+        for i in range(len(first)):
+            p = board.process(xs[i]); checks += 1
+            got = (p.filt, p.integ, p.beat, p.mismatch, p.bpm)
+            if got != first[i]:
+                errors += 1; report('after reset, sample %d: got %s, first run gave %s' % (i, got, first[i]))
+    except Exception as e:
+        checks += 1; errors += 1; report('test 2: %s: %s' % (type(e).__name__, e))
 
     board.close()
-    if errors: print('selftest: FAIL (%d errors)' % errors); return 1
-    print('selftest: PASS (%d checks)' % checks); return 0
+    if errors == 0 and checks >= n: print('selftest: PASS (%d checks)' % checks); return 0
+    if checks < n:                  print('selftest: INCOMPLETE (%d checks, expected at least %d)' % (checks, n)); return 1
+    print('selftest: FAIL (%d errors)' % errors); return 1
 
 if __name__ == '__main__':
     sys.exit(main())
