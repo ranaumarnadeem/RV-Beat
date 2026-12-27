@@ -15,7 +15,7 @@ A PC streams an ECG recording to the board over USB. For every sample, the firmw
 | Hardware vs software | 0 mismatches over 3000 samples |
 | FPGA (Nexys A7-100T, 25 MHz) | 3,635 LUTs (5.7%), 1,836 registers, 7 DSPs, timing met |
 
-The firmware measures the cycles itself. The included RISC-V simulator (3000 samples) and the full Verilog simulation (300 samples) give the same counts. The FPGA numbers come from the routed Vivado build in the [FPGA report](docs/reports/S20_Hamza_Yaqoob.md).
+The firmware measures the cycles itself. The included RISC-V simulator (3000 samples) and the full Verilog simulation (300 samples) give the same counts. The FPGA numbers come from the routed Vivado build; `make fpga` writes its reports to `fpga/build/`.
 
 ## Try it (no board needed)
 
@@ -66,7 +66,7 @@ Hardware, firmware and testbenches are all checked against one Python reference 
 | `pc/` | dashboard, serial link, simulated board and ECG recordings |
 | `fpga/` | board top level, pin constraints and Vivado scripts |
 | `tools/` | reference model, RISC-V simulator and test scripts, supplied by the course |
-| `docs/` | specification, figures, student reports and the [student guide](docs/STUDENT_GUIDE.md) |
+| `docs/` | specification, figures and the [student guide](docs/STUDENT_GUIDE.md) |
 
 ## Running it on a board
 

@@ -148,7 +148,7 @@ temp/
 *.tar
 *.tar.gz
 *.tgz
-# Images and office documents are allowed ONLY inside docs/ (figures, the deck, reports);
+# Images and office documents are allowed ONLY inside docs/ (figures, reports), slide decks nowhere;
 # a screenshot or PDF anywhere else is clutter (dashboard --save dashboard.png -> move it to docs/figures/)
 *.png
 *.jpg
@@ -168,7 +168,6 @@ temp/
 !docs/**/*.gif
 !docs/**/*.pdf
 !docs/**/*.docx
-!docs/**/*.pptx
 !docs/**/*.xlsx
 
 # ---------------------------------------------------------------------------------------------
