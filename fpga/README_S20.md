@@ -54,11 +54,11 @@ Generated firmware, simulation logs and FPGA outputs are ignored by Git. Results
 
 Main at clone: `605945c`. All seven design modules were already implemented on main, so no other student's design was rewritten.
 
-- **S12 (separate branch)**: `s12-peripheral-verification` contains `tb/unit/tb_beat_periph.sv`, `docs/reports/S12_AbdullahSajid.md` and `docs/reports/S12_mutation_report.txt`, imported from the supplied zip without source changes (Git normalizes text line endings). These files are excluded from the S20 PR. Its peripheral test passed during combined local validation; after applying S12, run `.\fpga\validate.ps1 -IncludeS12`. The supplied mutation report is historical, not a new mutation run.
+- **S12 (separate branch)**: `s12-peripheral-verification` contains `tb/unit/tb_beat_periph.sv`, imported from the supplied zip without source changes (Git normalizes text line endings). It is excluded from the S20 PR. Its peripheral test passed during combined local validation; after applying S12, run `.\fpga\validate.ps1 -IncludeS12`.
 - **S6**: `tb/unit/tb_mov_int.sv` was imported unchanged from `origin/sanan-integrator-verification` (`f2c03d2`), replacing the empty main-branch template. Only that file was restored from the branch, so newer main-branch work was retained.
 
 ## Board bring-up
 
-The physical board has not been programmed or tested during this work. After reviewing the measured results in `docs/reports/S20_Hamza_Yaqoob.md`, connect and power the Nexys A7 through its programming/UART USB connector. From the repository root, the supplied `fpga/program.tcl` can load `fpga/build/rvbeat.bit` through Vivado Hardware Manager.
+The physical board has not been programmed or tested during this work. After building the bitstream, connect and power the Nexys A7 through its programming/UART USB connector. From the repository root, the supplied `fpga/program.tcl` can load `fpga/build/rvbeat.bit` through Vivado Hardware Manager.
 
 Press the **centre** button to reset. The display shows dashes until BPM is known. At **115200 baud, 8N1, no flow control**, send `0xE1` and expect `RESET` plus newline. Use `python pc/selftest.py --port COM5` with the actual COM port for board acceptance, then `python pc/dashboard.py --port COM5` for the demo. The PC link must send one sample and wait for its reply before sending the next.
